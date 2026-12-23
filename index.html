@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Landed Lite — Personal Job Copilot</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#1e1b4b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tab-panel {
+            display: none;
+            animation: fadeIn 0.18s ease-out;
+        }
+        .tab-panel.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .pb-safe {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Custom toggle switch */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #4f46e5;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #4f46e5;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+    <!-- Sticky Top Header -->
+    <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+        <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center shrink-0 shadow-inner">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base font-bold leading-tight tracking-tight truncate">Landed Lite</h1>
+                    <p class="text-[11px] text-slate-400 font-medium truncate">Personal Job Copilot • $0 Edition</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="switchTab('profile')" id="headerModePill"
+                    class="text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 transition-colors bg-amber-500/15 text-amber-300 border-amber-500/30">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                    <span>Offline Mode</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-200 border border-slate-700">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span id="toastMessage">Copied!</span>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 w-full max-w-2xl mx-auto px-4 pt-4 pb-28">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: JOBS (LIVE ARBEITNOW REMOTE FEED)                  -->
+        <!-- ========================================================= -->
+        <section id="tab-jobs" class="tab-panel active space-y-4">
+            <!-- Controls Card -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Live Remote Jobs</h2>
+                        <p id="jobsCountSubtitle" class="text-xs text-slate-500">Arbeitnow free public feed • Scored for your target roles</p>
+                    </div>
+                    <button type="button" onclick="fetchJobs()" id="refreshJobsBtn"
+                        class="bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shrink-0">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="refreshIcon"></i>
+                        <span>Refresh Jobs</span>
+                    </button>
+                </div>
+
+                <!-- Search Input + Remote Only Toggle -->
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" id="jobSearchInput" oninput="renderJobs()" placeholder="Search title, company, tag..."
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/60 pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 outline-none transition-all">
+                    </div>
+                    <label class="flex items-center justify-between sm:justify-start gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 cursor-pointer shrink-0 select-none">
+                        <span class="text-xs font-semibold text-slate-700">Remote Only</span>
+                        <input type="checkbox" id="remoteOnlyToggle" checked onchange="renderJobs()"
+                            class="w-4 h-4 accent-brand-600 rounded cursor-pointer">
+                    </label>
+                </div>
+
+                <!-- Quick Filter Chips -->
+                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5" id="jobFilterChips">
+                    <button type="button" data-chip="All" onclick="selectJobChip('All')"
+                        class="chip-btn active text-xs font-semibold px-3 py-1.5 rounded-full border shrink-0 transition-colors bg-brand-600 text-white border-brand-600">All</button>
+                    <button type="button" data-chip="Customer Support" onclick="selectJobChip('Customer Support')"
+                        class="chip-btn text-xs font-semibold px-3 py-1.5 rounded-full border shrink-0 transition-colors bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Customer Support</button>
+                    <button type="button" data-chip="Virtual Assistant" onclick="selectJobChip('Virtual Assistant')"
+                        class="chip-btn text-xs font-semibold px-3 py-1.5 rounded-full border shrink-0 transition-colors bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Virtual Assistant</button>
+                    <button type="button" data-chip="Data Entry" onclick="selectJobChip('Data Entry')"
+                        class="chip-btn text-xs font-semibold px-3 py-1.5 rounded-full border shrink-0 transition-colors bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Data Entry</button>
+                    <button type="button" data-chip="Admin" onclick="selectJobChip('Admin')"
+                        class="chip-btn text-xs font-semibold px-3 py-1.5 rounded-full border shrink-0 transition-colors bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Admin</button>
+                    <button type="button" data-chip="Operations" onclick="selectJobChip('Operations')"
+                        class="chip-btn text-xs font-semibold px-3 py-1.5 rounded-full border shrink-0 transition-colors bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Operations</button>
+                </div>
+            </div>
+
+            <!-- Jobs Loading State -->
+            <div id="jobsLoading" class="hidden bg-white rounded-2xl p-8 text-center shadow-sm border border-slate-200/80 space-y-2.5">
+                <div class="w-9 h-9 border-4 border-brand-100 border-t-brand-600 rounded-full animate-spin mx-auto"></div>
+                <p class="text-sm font-semibold text-slate-800">Fetching live jobs...</p>
+                <p class="text-xs text-slate-500">Scoring matches for Support, VA, Data Entry, Admin & Ops.</p>
+            </div>
+
+            <!-- Jobs Error State -->
+            <div id="jobsError" class="hidden bg-rose-50 rounded-2xl p-6 text-center border border-rose-200 space-y-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                    <i data-lucide="wifi-off" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p class="text-sm font-bold text-rose-900">Could not load live jobs right now</p>
+                    <p id="jobsErrorMsg" class="text-xs text-rose-700 mt-0.5">Check your connection or try refreshing in a moment.</p>
+                </div>
+                <button type="button" onclick="fetchJobs()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2 rounded-xl">
+                    Retry
+                </button>
+            </div>
+
+            <!-- Jobs List -->
+            <div id="jobsList" class="space-y-3"></div>
+
+            <!-- Jobs Empty Filtered State -->
+            <div id="jobsEmpty" class="hidden bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 space-y-2">
+                <p class="text-sm font-semibold text-slate-700">No jobs match your current filters</p>
+                <p class="text-xs text-slate-500">Try turning off "Remote Only", clearing the search box, or tapping "All".</p>
+                <button type="button" onclick="resetJobFilters()" class="mt-1 text-xs font-semibold text-brand-600 hover:underline">Reset filters</button>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: TAILOR (AI RESUME & ANSWER TAILORER)               -->
+        <!-- ========================================================= -->
+        <section id="tab-tailor" class="tab-panel space-y-4">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-4">
+                <!-- Header + Mode Indicator -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Tailor & Answer</h2>
+                        <p class="text-xs text-slate-500">Generate grounded CV bullets, cover note & screening answers.</p>
+                    </div>
+                    <div id="tailorModeBadge" class="self-start sm:self-auto text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 bg-amber-50 text-amber-800 border-amber-200">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <span>Offline Smart Template Mode</span>
+                    </div>
+                </div>
+
+                <!-- Model Selector + Clear -->
+                <div class="flex items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i data-lucide="cpu" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                        <label for="geminiModel" class="text-xs font-semibold text-slate-600 shrink-0">Model:</label>
+                        <select id="geminiModel" onchange="localStorage.setItem('landed_lite_model', this.value)"
+                            class="text-xs font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-800 outline-none focus:border-brand-600">
+                            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                        </select>
+                    </div>
+                    <button type="button" onclick="clearTailorForm()" class="text-xs font-semibold text-slate-500 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-slate-200/60 transition-colors shrink-0">
+                        Clear
+                    </button>
+                </div>
+
+                <!-- Job Title & Company -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="jobTitle" class="block text-xs font-semibold text-slate-700 mb-1">Job Title *</label>
+                        <input type="text" id="jobTitle" placeholder="e.g. Customer Support Specialist"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 outline-none">
+                    </div>
+                    <div>
+                        <label for="companyName" class="block text-xs font-semibold text-slate-700 mb-1">Company *</label>
+                        <input type="text" id="companyName" placeholder="e.g. Dragonfly Homes"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 outline-none">
+                    </div>
+                </div>
+
+                <!-- Application URL -->
+                <div>
+                    <label for="jobUrl" class="block text-xs font-semibold text-slate-700 mb-1">Application URL <span class="text-slate-400 font-normal">(Optional)</span></label>
+                    <input type="url" id="jobUrl" placeholder="https://..."
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 outline-none">
+                </div>
+
+                <!-- Job Description -->
+                <div>
+                    <label for="jobDescription" class="block text-xs font-semibold text-slate-700 mb-1">Job Description *</label>
+                    <textarea id="jobDescription" rows="5" placeholder="Paste the job description or click 'Send to Tailor' on any job in the Jobs tab..."
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 outline-none resize-y"></textarea>
+                </div>
+
+                <!-- Screening Questions -->
+                <div>
+                    <label for="screeningQuestions" class="block text-xs font-semibold text-slate-700 mb-1">Screening Questions <span class="text-slate-400 font-normal">(Optional, one per line)</span></label>
+                    <textarea id="screeningQuestions" rows="3" placeholder="e.g. What is your notice period?&#10;Why should we hire you?"
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 outline-none resize-y"></textarea>
+                </div>
+
+                <!-- Inline Error -->
+                <div id="tailorError" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700 flex items-start gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span id="tailorErrorText"></span>
+                </div>
+
+                <!-- Generate Button -->
+                <button type="button" id="generateBtn" onclick="generateApplicationPack()"
+                    class="w-full bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold text-sm py-3.5 px-4 rounded-xl shadow-sm shadow-brand-600/20 flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="wand-2" class="w-4 h-4"></i>
+                    <span>Generate Application Pack</span>
+                </button>
+                <p id="noKeyHint" class="text-[11px] text-center text-slate-500">
+                    No Gemini key added yet — using smart offline templates. Add a free key in <button type="button" onclick="switchTab('profile')" class="text-brand-600 font-semibold underline">Profile</button> for live AI.
+                </p>
+            </div>
+
+            <!-- Loading State -->
+            <div id="tailorLoading" class="hidden bg-white rounded-2xl p-8 shadow-sm border border-slate-200/80 text-center space-y-3">
+                <div class="w-9 h-9 border-4 border-brand-100 border-t-brand-600 rounded-full animate-spin mx-auto"></div>
+                <div>
+                    <p class="text-sm font-semibold text-slate-900" id="tailorLoadingTitle">Tailoring your application...</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Strictly grounded in your Master CV & Profile.</p>
+                </div>
+            </div>
+
+            <!-- Generated Output Cards -->
+            <div id="outputContainer" class="hidden space-y-4">
+                <!-- CV Bullets Card -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
+                                <i data-lucide="list-checks" class="w-4 h-4"></i>
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900">Tailored CV Bullets</h3>
+                        </div>
+                        <button type="button" onclick="copyElementValue('outBulletsText', this)"
+                            class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Copy</span>
+                        </button>
+                    </div>
+                    <ul id="outBulletsList" class="space-y-2 text-sm text-slate-700 list-disc pl-5 leading-relaxed"></ul>
+                    <textarea id="outBulletsText" class="sr-only" readonly></textarea>
+                </div>
+
+                <!-- Cover Note Card -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                <i data-lucide="mail" class="w-4 h-4"></i>
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900">Short Cover Note / Cold Email</h3>
+                        </div>
+                        <button type="button" onclick="copyElementValue('outCoverNote', this)"
+                            class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Copy</span>
+                        </button>
+                    </div>
+                    <div id="outCoverNoteDisplay" class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed bg-slate-50 rounded-xl p-3.5 border border-slate-100"></div>
+                    <textarea id="outCoverNote" class="sr-only" readonly></textarea>
+                </div>
+
+                <!-- Screening Answers Card -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                                <i data-lucide="message-square-text" class="w-4 h-4"></i>
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900">Screening Question Answers</h3>
+                        </div>
+                        <button type="button" onclick="copyElementValue('outScreeningText', this)"
+                            class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Copy</span>
+                        </button>
+                    </div>
+                    <div id="outScreeningDisplay" class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed bg-slate-50 rounded-xl p-3.5 border border-slate-100"></div>
+                    <textarea id="outScreeningText" class="sr-only" readonly></textarea>
+                </div>
+
+                <!-- Save Job to Tracker Bar -->
+                <div class="bg-slate-900 rounded-2xl p-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                    <div>
+                        <p class="text-sm font-semibold">Save this job to Tracker</p>
+                        <p class="text-xs text-slate-400">Saves title, company, URL, date & notes.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="saveStatusSelect" class="rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-white px-3 py-2.5 outline-none">
+                            <option value="Saved">Saved</option>
+                            <option value="Applied">Applied</option>
+                        </select>
+                        <button type="button" onclick="saveCurrentJobToTracker()"
+                            class="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl flex items-center justify-center gap-1.5 transition-all whitespace-nowrap">
+                            <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                            <span>Save Job</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: TRACKER                                            -->
+        <!-- ========================================================= -->
+        <section id="tab-tracker" class="tab-panel space-y-4">
+            <!-- Summary Counters -->
+            <div class="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+                <div class="bg-white rounded-2xl py-2.5 px-1 text-center shadow-sm border border-slate-200/80">
+                    <p id="statTotal" class="text-lg sm:text-xl font-extrabold text-slate-900">0</p>
+                    <p class="text-[10px] font-medium text-slate-500">Total</p>
+                </div>
+                <div class="bg-white rounded-2xl py-2.5 px-1 text-center shadow-sm border border-slate-200/80">
+                    <p id="statSaved" class="text-lg sm:text-xl font-extrabold text-slate-600">0</p>
+                    <p class="text-[10px] font-medium text-slate-500">Saved</p>
+                </div>
+                <div class="bg-white rounded-2xl py-2.5 px-1 text-center shadow-sm border border-slate-200/80">
+                    <p id="statApplied" class="text-lg sm:text-xl font-extrabold text-brand-600">0</p>
+                    <p class="text-[10px] font-medium text-slate-500">Applied</p>
+                </div>
+                <div class="bg-white rounded-2xl py-2.5 px-1 text-center shadow-sm border border-slate-200/80">
+                    <p id="statInterview" class="text-lg sm:text-xl font-extrabold text-emerald-600">0</p>
+                    <p class="text-[10px] font-medium text-slate-500">Interview</p>
+                </div>
+                <div class="bg-white rounded-2xl py-2.5 px-1 text-center shadow-sm border border-slate-200/80">
+                    <p id="statRejected" class="text-lg sm:text-xl font-extrabold text-rose-500">0</p>
+                    <p class="text-[10px] font-medium text-slate-500">Rejected</p>
+                </div>
+            </div>
+
+            <!-- Filter & Add Button -->
+            <div class="flex items-center justify-between gap-2">
+                <select id="trackerStatusFilter" onchange="renderTracker()"
+                    class="rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-800 px-3 py-2 outline-none shadow-sm">
+                    <option value="All">All Statuses</option>
+                    <option value="Saved">Saved</option>
+                    <option value="Applied">Applied</option>
+                    <option value="Interview">Interview</option>
+                    <option value="Rejected">Rejected</option>
+                </select>
+                <button type="button" onclick="toggleManualJobModal(true)"
+                    class="bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Add Job Manually</span>
+                </button>
+            </div>
+
+            <!-- Tracked Jobs List -->
+            <div id="trackerList" class="space-y-3"></div>
+
+            <!-- Tracker Empty State -->
+            <div id="trackerEmpty" class="hidden bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 space-y-2">
+                <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                    <i data-lucide="briefcase" class="w-5 h-5"></i>
+                </div>
+                <p class="text-sm font-semibold text-slate-700">No tracked jobs here yet</p>
+                <p class="text-xs text-slate-500">Send a job from the Jobs tab, tailor it, and hit Save Job.</p>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 4: PROFILE & GEMINI API SETTINGS                      -->
+        <!-- ========================================================= -->
+        <section id="tab-profile" class="tab-panel space-y-4">
+
+            <!-- Gemini API Settings Card -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-brand-200 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="key-round" class="w-4.5 h-4.5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-900">Gemini API Key</h2>
+                            <p class="text-[11px] text-slate-500">Powers live AI tailoring in the Tailor tab</p>
+                        </div>
+                    </div>
+                    <span id="keyStatusBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 shrink-0">Not Set</span>
+                </div>
+
+                <div class="relative flex items-center gap-2">
+                    <input type="password" id="geminiApiKeyInput" placeholder="Paste your Google AI Studio API key..."
+                        class="flex-1 rounded-xl border border-slate-300 bg-slate-50/50 pl-3.5 pr-10 py-2.5 text-sm text-slate-900 outline-none focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
+                    <button type="button" onclick="toggleApiKeyVisibility()" aria-label="Show or hide API key"
+                        class="absolute right-2.5 p-1.5 text-slate-400 hover:text-slate-700">
+                        <i data-lucide="eye" id="apiKeyEyeIcon" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" onclick="saveApiKey()"
+                        class="flex-1 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white text-xs font-semibold py-2.5 px-3 rounded-xl transition-all">
+                        Save Key
+                    </button>
+                    <button type="button" onclick="testApiKey()" id="testKeyBtn"
+                        class="bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-xs font-semibold py-2.5 px-4 rounded-xl transition-all">
+                        Test Key
+                    </button>
+                    <button type="button" onclick="clearApiKey()"
+                        class="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold py-2.5 px-3 rounded-xl transition-all">
+                        Clear
+                    </button>
+                </div>
+
+                <div id="apiKeyTestResult" class="hidden text-xs rounded-xl px-3 py-2 border"></div>
+
+                <p class="text-[11px] text-slate-500 flex items-start gap-1.5 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                    <span>Your key stays only on this device (<code>localStorage</code>). Never commit it to GitHub.</span>
+                </p>
+            </div>
+
+            <!-- One-Tap Quick Copy Bar -->
+            <div class="bg-slate-900 rounded-2xl p-4 text-white space-y-2.5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-bold uppercase tracking-wider text-slate-300">Quick Copy for Job Forms</p>
+                    <span class="text-[10px] text-slate-400">One tap</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="quickCopyProfile('profName', 'Full Name')"
+                        class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-medium px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-all">
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-brand-400"></i> Name
+                    </button>
+                    <button type="button" onclick="quickCopyProfile('profLocation', 'Location')"
+                        class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-medium px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-all">
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-brand-400"></i> Location
+                    </button>
+                    <button type="button" onclick="quickCopyProfile('profTimezone', 'Time Zone')"
+                        class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-medium px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-all">
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-brand-400"></i> Time Zone
+                    </button>
+                    <button type="button" onclick="quickCopyProfile('profLinkedIn', 'LinkedIn')"
+                        class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-medium px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-all">
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-brand-400"></i> LinkedIn
+                    </button>
+                    <button type="button" onclick="quickCopyProfile('profEmail', 'Email')"
+                        class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-medium px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-all">
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-brand-400"></i> Email
+                    </button>
+                    <button type="button" onclick="quickCopyProfile('profRoles', 'Target Roles')"
+                        class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-medium px-3 py-2 rounded-xl border border-slate-700 flex items-center gap-1.5 transition-all">
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-brand-400"></i> Target Roles
+                    </button>
+                </div>
+            </div>
+
+            <!-- Editable Profile & Master CV Card -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3.5">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Profile & Master CV</h2>
+                    <p class="text-xs text-slate-500">Saved locally in your browser. Used to ground every tailored application.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="profName" class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                        <input type="text" id="profName" oninput="saveProfile(true)"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
+                    </div>
+                    <div>
+                        <label for="profEmail" class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                        <input type="email" id="profEmail" placeholder="yourname@gmail.com" oninput="saveProfile(true)"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
+                    </div>
+                    <div>
+                        <label for="profLocation" class="block text-xs font-semibold text-slate-700 mb-1">Location</label>
+                        <input type="text" id="profLocation" oninput="saveProfile(true)"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
+                    </div>
+                    <div>
+                        <label for="profTimezone" class="block text-xs font-semibold text-slate-700 mb-1">Time Zone</label>
+                        <input type="text" id="profTimezone" oninput="saveProfile(true)"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="profLinkedIn" class="block text-xs font-semibold text-slate-700 mb-1">LinkedIn URL</label>
+                    <input type="url" id="profLinkedIn" oninput="saveProfile(true)"
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
+                </div>
+
+                <div>
+                    <label for="profRoles" class="block text-xs font-semibold text-slate-700 mb-1">Target Roles</label>
+                    <input type="text" id="profRoles" oninput="saveProfile(true)"
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
+                </div>
+
+                <div>
+                    <label for="profWorkPref" class="block text-xs font-semibold text-slate-700 mb-1">Work Preference</label>
+                    <input type="text" id="profWorkPref" oninput="saveProfile(true)"
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm outline-none focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20">
+                </div>
+
+                <div>
+                    <label for="profCV" class="block text-xs font-semibold text-slate-700 mb-1">Master CV Summary</label>
+                    <textarea id="profCV" rows="8" oninput="saveProfile(true)"
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2.5 text-sm leading-relaxed outline-none focus:bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 resize-y"></textarea>
+                </div>
+
+                <button type="button" onclick="saveProfile(false)"
+                    class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    <span>Save Profile</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Add Job Manually Modal -->
+    <div id="manualJobModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">Add Job Manually</h3>
+                <button type="button" onclick="toggleManualJobModal(false)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label for="manualCompany" class="block text-xs font-semibold text-slate-700 mb-1">Company *</label>
+                    <input type="text" id="manualCompany" placeholder="e.g. Remarkable.ai"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-600">
+                </div>
+                <div>
+                    <label for="manualTitle" class="block text-xs font-semibold text-slate-700 mb-1">Job Title *</label>
+                    <input type="text" id="manualTitle" placeholder="e.g. Live Chat Agent"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-600">
+                </div>
+                <div>
+                    <label for="manualUrl" class="block text-xs font-semibold text-slate-700 mb-1">Apply URL (Optional)</label>
+                    <input type="url" id="manualUrl" placeholder="https://..."
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-600">
+                </div>
+                <div>
+                    <label for="manualStatus" class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                    <select id="manualStatus" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-brand-600">
+                        <option value="Saved">Saved</option>
+                        <option value="Applied">Applied</option>
+                        <option value="Interview">Interview</option>
+                        <option value="Rejected">Rejected</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-2 pt-1 pb-safe">
+                <button type="button" onclick="toggleManualJobModal(false)" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm py-3 rounded-xl">
+                    Cancel
+                </button>
+                <button type="button" onclick="addManualJob()" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm py-3 rounded-xl">
+                    Save Job
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sticky Bottom Navigation Bar (4 Tabs) -->
+    <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+        <div class="max-w-2xl mx-auto grid grid-cols-4 px-1 pt-1.5">
+            <button type="button" onclick="switchTab('jobs')" id="nav-jobs"
+                class="nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-brand-600 font-semibold transition-colors">
+                <i data-lucide="compass" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[11px]">Jobs</span>
+            </button>
+            <button type="button" onclick="switchTab('tailor')" id="nav-tailor"
+                class="nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-slate-500 hover:text-slate-900 font-medium transition-colors">
+                <i data-lucide="sparkles" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[11px]">Tailor</span>
+            </button>
+            <button type="button" onclick="switchTab('tracker')" id="nav-tracker"
+                class="nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-slate-500 hover:text-slate-900 font-medium transition-colors relative">
+                <i data-lucide="briefcase" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[11px]">Tracker</span>
+                <span id="navTrackerBadge" class="hidden absolute top-1.5 right-3 sm:right-6 min-w-[16px] h-4 px-1 bg-brand-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center">0</span>
+            </button>
+            <button type="button" onclick="switchTab('profile')" id="nav-profile"
+                class="nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl text-slate-500 hover:text-slate-900 font-medium transition-colors">
+                <i data-lucide="user-circle" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[11px]">Profile</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // =========================================================
+        // STORAGE KEYS & DEFAULTS
+        // =========================================================
+        const KEY_API = 'landed_lite_gemini_key';
+        const KEY_MODEL = 'landed_lite_model';
+        const KEY_PROFILE = 'landed_lite_profile_v2';
+        const KEY_TRACKER = 'landed_lite_tracker_v2';
+
+        const DEFAULT_PROFILE = {
+            name: 'Favour Ohilebo',
+            email: '',
+            location: 'Benin City, Nigeria',
+            timezone: 'WAT (West Africa Time, UTC+1)',
+            linkedin: 'https://www.linkedin.com/in/favour-ohilebo-10179b435',
+            targetRoles: 'Virtual Assistant, Data Entry Specialist, Customer Support',
+            workPref: 'Remote (written/chat/email support, hourly pay preferred)',
+            cv: `Detail-oriented remote Virtual Assistant, Customer Support Specialist, and Data Entry Specialist based in Benin City, Nigeria (WAT, UTC+1). Strong written English communication suited for fast, clear, and empathetic written/chat/email customer support.
+
+Core Experience & Skills:
+- Customer Support: Responsive written, live chat, and email support; resolving inquiries, confirming orders, and maintaining a warm, professional tone.
+- Virtual Assistance & Admin: Daily inbox management, scheduling, online research, document formatting, and organized administrative follow-up.
+- Data Entry & Spreadsheets: Accurate data entry, record updates, and spreadsheet organization using Google Workspace (Docs, Sheets, Gmail, Drive) and Microsoft Office.
+- Logistics & Shop Operations Coordination (Benin City): Practical experience coordinating daily shop operations, inventory/order records, customer follow-ups, and logistics tracking.
+- Availability: Immediate start; comfortable working remotely on WAT hours with EMEA/US overlap.`
+        };
+
+        const TARGET_KEYWORDS = [
+            'support', 'assistant', 'data entry', 'admin', 'customer',
+            'virtual', 'remote', 'chat', 'email', 'coordinator', 'specialist', 'operations'
+        ];
+
+        let allFetchedJobs = [];
+        let activeJobChip = 'All';
+        let trackedJobs = [];
+        let lastGeneratedNotes = '';
+        let toastTimer = null;
+
+        // =========================================================
+        // INITIALIZATION
+        // =========================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadProfile();
+            loadApiSettings();
+            loadTracker();
+            fetchJobs();
+        });
+
+        // =========================================================
+        // TAB NAVIGATION
+        // =========================================================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-brand-600', 'font-semibold');
+                btn.classList.add('text-slate-500', 'font-medium');
+            });
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.add('text-brand-600', 'font-semibold');
+            activeBtn.classList.remove('text-slate-500', 'font-medium');
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // =========================================================
+        // TAB 1: LIVE ARBEITNOW JOBS FEED
+        // =========================================================
+        async function fetchJobs() {
+            const loading = document.getElementById('jobsLoading');
+            const errorBox = document.getElementById('jobsError');
+            const list = document.getElementById('jobsList');
+            const empty = document.getElementById('jobsEmpty');
+            const refreshIcon = document.getElementById('refreshIcon');
+
+            loading.classList.remove('hidden');
+            errorBox.classList.add('hidden');
+            empty.classList.add('hidden');
+            list.innerHTML = '';
+            refreshIcon.classList.add('animate-spin');
+
+            try {
+                const res = await fetch('https://www.arbeitnow.com/api/job-board-api');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const json = await res.json();
+                const rawJobs = Array.isArray(json.data) ? json.data : [];
+
+                allFetchedJobs = rawJobs.map(job => {
+                    const textBlob = `${job.title || ''} ${job.company_name || ''} ${(job.tags || []).join(' ')} ${stripHtml(job.description || '')}`.toLowerCase();
+                    let score = 0;
+                    TARGET_KEYWORDS.forEach(kw => {
+                        if ((job.title || '').toLowerCase().includes(kw)) score += 3;
+                        else if (textBlob.includes(kw)) score += 1;
+                    });
+                    if (job.remote) score += 2;
+                    return { ...job, _score: score };
+                }).sort((a, b) => b._score - a._score || (b.created_at || 0) - (a.created_at || 0));
+
+                loading.classList.add('hidden');
+                renderJobs();
+            } catch (err) {
+                loading.classList.add('hidden');
+                document.getElementById('jobsErrorMsg').textContent = `Could not reach Arbeitnow API (${err.message || 'Network error'}). Tap Retry.`;
+                errorBox.classList.remove('hidden');
+            } finally {
+                refreshIcon.classList.remove('animate-spin');
+            }
+        }
+
+        function selectJobChip(chip) {
+            activeJobChip = chip;
+            document.querySelectorAll('.chip-btn').forEach(btn => {
+                if (btn.dataset.chip === chip) {
+                    btn.className = 'chip-btn active text-xs font-semibold px-3 py-1.5 rounded-full border shrink-0 transition-colors bg-brand-600 text-white border-brand-600';
+                } else {
+                    btn.className = 'chip-btn text-xs font-semibold px-3 py-1.5 rounded-full border shrink-0 transition-colors bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                }
+            });
+            renderJobs();
+        }
+
+        function resetJobFilters() {
+            document.getElementById('jobSearchInput').value = '';
+            document.getElementById('remoteOnlyToggle').checked = false;
+            selectJobChip('All');
+        }
+
+        function renderJobs() {
+            const list = document.getElementById('jobsList');
+            const empty = document.getElementById('jobsEmpty');
+            const remoteOnly = document.getElementById('remoteOnlyToggle').checked;
+            const query = document.getElementById('jobSearchInput').value.trim().toLowerCase();
+
+            const filtered = allFetchedJobs.filter(job => {
+                if (remoteOnly && !job.remote) return false;
+
+                const title = (job.title || '').toLowerCase();
+                const company = (job.company_name || '').toLowerCase();
+                const tags = (job.tags || []).join(' ').toLowerCase();
+                const desc = stripHtml(job.description || '').toLowerCase();
+                const fullText = `${title} ${company} ${tags} ${desc}`;
+
+                if (query && !fullText.includes(query)) return false;
+
+                if (activeJobChip !== 'All') {
+                    const chipKw = activeJobChip.toLowerCase();
+                    if (chipKw === 'customer support') {
+                        return fullText.includes('support') || fullText.includes('customer') || fullText.includes('chat');
+                    } else if (chipKw === 'virtual assistant') {
+                        return fullText.includes('virtual') || fullText.includes('assistant');
+                    } else if (chipKw === 'data entry') {
+                        return fullText.includes('data entry') || fullText.includes('data') || fullText.includes('entry');
+                    } else if (chipKw === 'admin') {
+                        return fullText.includes('admin') || fullText.includes('coordinator');
+                    } else if (chipKw === 'operations') {
+                        return fullText.includes('operations') || fullText.includes('ops') || fullText.includes('logistics');
+                    }
+                }
+                return true;
+            });
+
+            document.getElementById('jobsCountSubtitle').textContent = `Showing ${filtered.length} of ${allFetchedJobs.length} live jobs • Sorted by match`;
+
+            if (filtered.length === 0) {
+                list.innerHTML = '';
+                if (allFetchedJobs.length > 0) empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            list.innerHTML = filtered.slice(0, 60).map((job, idx) => {
+                const postedDate = job.created_at
+                    ? new Date(job.created_at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+                    : 'Recent';
+                const tagsHtml = (job.tags || []).slice(0, 3).map(t =>
+                    `<span class="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">${escapeHtml(t)}</span>`
+                ).join('');
+                const matchBadge = job._score >= 4
+                    ? `<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">Strong Match</span>`
+                    : '';
+
+                return `
+                    <article class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+                        <div class="space-y-1">
+                            <div class="flex items-start justify-between gap-2">
+                                <h3 class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(job.title || 'Untitled Role')}</h3>
+                                ${matchBadge}
+                            </div>
+                            <p class="text-xs font-semibold text-slate-600">${escapeHtml(job.company_name || 'Company')} <span class="font-normal text-slate-400">• ${escapeHtml(job.location || 'Remote')}</span></p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${job.remote ? '<span class="text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200 px-2 py-0.5 rounded-md">Remote</span>' : ''}
+                            ${tagsHtml}
+                            <span class="text-[10px] text-slate-400 ml-auto">${postedDate}</span>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1">
+                            <button type="button" onclick="sendJobToTailor('${escapeAttr(job.slug || String(idx))}')"
+                                class="flex-1 bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white text-xs font-semibold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                <span>Send to Tailor</span>
+                            </button>
+                            <a href="${escapeAttr(job.url || '#')}" target="_blank" rel="noopener noreferrer"
+                                class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-1.5 transition-colors shrink-0">
+                                <span>Apply Direct</span>
+                                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                            </a>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function sendJobToTailor(slug) {
+            const job = allFetchedJobs.find(j => (j.slug || '') === slug);
+            if (!job) return;
+            document.getElementById('jobTitle').value = job.title || '';
+            document.getElementById('companyName').value = job.company_name || '';
+            document.getElementById('jobUrl').value = job.url || '';
+            document.getElementById('jobDescription').value = stripHtml(job.description || '').slice(0, 6000);
+            document.getElementById('outputContainer').classList.add('hidden');
+            switchTab('tailor');
+            showToast('Job loaded into Tailor!');
+        }
+
+        // =========================================================
+        // TAB 2: TAILOR (GEMINI AI MODE + OFFLINE FALLBACK)
+        // =========================================================
+        function updateModeIndicators() {
+            const hasKey = Boolean(getSavedApiKey());
+            const headerPill = document.getElementById('headerModePill');
+            const badge = document.getElementById('tailorModeBadge');
+            const noKeyHint = document.getElementById('noKeyHint');
+            const keyStatus = document.getElementById('keyStatusBadge');
+
+            if (hasKey) {
+                headerPill.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 transition-colors bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+                headerPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Gemini AI</span>`;
+
+                badge.className = 'self-start sm:self-auto text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border-emerald-200';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Gemini AI Mode</span>`;
+
+                noKeyHint.classList.add('hidden');
+                keyStatus.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0';
+                keyStatus.textContent = 'Saved';
+            } else {
+                headerPill.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 transition-colors bg-amber-500/15 text-amber-300 border-amber-500/30';
+                headerPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>Offline Mode</span>`;
+
+                badge.className = 'self-start sm:self-auto text-[11px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 bg-amber-50 text-amber-800 border-amber-200';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Offline Smart Template Mode</span>`;
+
+                noKeyHint.classList.remove('hidden');
+                keyStatus.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 shrink-0';
+                keyStatus.textContent = 'Not Set';
+            }
+        }
+
+        async function generateApplicationPack() {
+            const jobTitle = document.getElementById('jobTitle').value.trim();
+            const company = document.getElementById('companyName').value.trim();
+            const jobDesc = document.getElementById('jobDescription').value.trim();
+            const screening = document.getElementById('screeningQuestions').value.trim();
+            const errorBox = document.getElementById('tailorError');
+            const errorText = document.getElementById('tailorErrorText');
+
+            errorBox.classList.add('hidden');
+
+            if (!jobTitle || !company || !jobDesc) {
+                errorText.textContent = 'Please fill in Job Title, Company, and Job Description.';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            const profile = getProfileData();
+            const apiKey = getSavedApiKey();
+            const model = document.getElementById('geminiModel').value || 'gemini-2.5-flash';
+
+            const btn = document.getElementById('generateBtn');
+            const loading = document.getElementById('tailorLoading');
+            const output = document.getElementById('outputContainer');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60');
+            output.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            try {
+                let result;
+                if (apiKey) {
+                    document.getElementById('tailorLoadingTitle').textContent = `Generating with ${model}...`;
+                    result = await callGeminiTailor(apiKey, model, profile, jobTitle, company, jobDesc, screening);
+                } else {
+                    document.getElementById('tailorLoadingTitle').textContent = 'Building smart offline templates...';
+                    await new Promise(r => setTimeout(r, 350));
+                    result = buildOfflineFallback(profile, jobTitle, company, jobDesc, screening);
+                }
+                renderTailorOutput(result);
+            } catch (err) {
+                errorText.textContent = `Gemini request failed (${err.message}). Verify your API key in Profile or clear it to use Offline Mode.`;
+                errorBox.classList.remove('hidden');
+            } finally {
+                loading.classList.add('hidden');
+                btn.disabled = false;
+                btn.classList.remove('opacity-60');
+            }
+        }
+
+        async function callGeminiTailor(apiKey, model, profile, jobTitle, company, jobDesc, screening) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+            const systemText = `You are a practical, honest job application assistant.
+STRICT RULES:
+1. Ground ALL tailored CV bullets, cover note, and screening answers strictly in the candidate's saved Master CV & Profile below.
+2. NEVER invent fake employers, degrees, certifications, years of experience, metrics, or U.S. work authorization / export-control clearance.
+3. Keep the tone clear, concise, professional, and suited for remote written/chat roles on WAT hours (West Africa Time, UTC+1).
+4. Return ONLY valid JSON with exact keys:
+   - "cvBullets": array of 3 to 5 concise bullet strings
+   - "coverNote": string (around 90-140 words, ready to send)
+   - "screeningAnswers": string (direct Q&A formatted answers for each screening question; if none provided, include concise ready-to-use answers for Notice Period and Why Should We Hire You).`;
+
+            const userText = `PROFILE & MASTER CV:
+Name: ${profile.name}
+Email: ${profile.email || '(not provided)'}
+Location: ${profile.location}
+Time Zone: ${profile.timezone}
+LinkedIn: ${profile.linkedin}
+Target Roles: ${profile.targetRoles}
+Work Preference: ${profile.workPref}
+Master CV:
+${profile.cv}
+
+TARGET ROLE:
+Job Title: ${jobTitle}
+Company: ${company}
+Job Description:
+${jobDesc}
+
+SCREENING QUESTIONS:
+${screening || 'None provided.'}`;
+
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: systemText }] },
+                    contents: [{ parts: [{ text: userText }] }],
+                    generationConfig: {
+                        responseMimeType: 'application/json'
+                    }
+                })
+            });
+
+            if (!res.ok) {
+                const errJson = await res.json().catch(() => ({}));
+                throw new Error(errJson?.error?.message || `HTTP ${res.status}`);
+            }
+
+            const data = await res.json();
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!text) throw new Error('Empty response from Gemini');
+
+            const cleaned = text.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+            return JSON.parse(cleaned);
+        }
+
+        function buildOfflineFallback(profile, jobTitle, company, jobDesc, screening) {
+            const lower = jobDesc.toLowerCase();
+            const bullets = [
+                `Delivered clear, prompt written communication for customer inquiries, order updates, and follow-ups suited to remote ${jobTitle} workflows.`,
+                `Organized data entry, spreadsheets, and daily administrative records using Google Workspace (Docs, Sheets, Gmail, Drive) and Microsoft Office with high attention to detail.`,
+                `Coordinated daily shop operations, customer follow-ups, and logistics tracking in Benin City, bringing reliability and structured multitasking to remote teams.`
+            ];
+            if (lower.includes('chat') || lower.includes('support') || lower.includes('email')) {
+                bullets.push(`Prepared for high-volume written, live chat, and email customer support with a calm, empathetic tone and fast response turnaround.`);
+            } else if (lower.includes('assistant') || lower.includes('admin') || lower.includes('calendar')) {
+                bullets.push(`Capable of independent inbox management, scheduling, online research, and document preparation with clear async updates on WAT hours.`);
+            }
+
+            const coverNote = `Hello ${company} Team,
+
+I'm ${profile.name}, applying for the ${jobTitle} role. I'm based in ${profile.location} (${profile.timezone}) and focus on remote written/chat customer support, virtual assistance, and accurate data entry.
+
+In my experience coordinating shop operations, logistics tracking, and daily records, I've built strong habits around clear written English, fast follow-through, and keeping spreadsheets and documentation organized in Google Workspace. I'm comfortable working asynchronously across WAT hours with EMEA and US team overlap, and I'm available to start immediately.
+
+I'd love the chance to support ${company}'s team. Thank you for considering my application!
+
+Best regards,
+${profile.name}
+${profile.linkedin}`;
+
+            let screeningAnswers = '';
+            if (screening.trim()) {
+                const lines = screening.split('\n').map(l => l.trim()).filter(Boolean);
+                screeningAnswers = lines.map(q => {
+                    const ql = q.toLowerCase();
+                    let a = `Based on my background in remote customer support, virtual assistance, data entry, and operations coordination, I bring reliable written communication, strong organization with Google Workspace/spreadsheets, and immediate availability on WAT hours.`;
+                    if (ql.includes('notice') || ql.includes('start')) {
+                        a = `Immediate — I am available to start right away.`;
+                    } else if (ql.includes('time zone') || ql.includes('location') || ql.includes('where')) {
+                        a = `I am based in ${profile.location} (${profile.timezone}) and comfortable overlapping with EMEA and US hours.`;
+                    } else if (ql.includes('visa') || ql.includes('authoriz') || ql.includes('us citizen') || ql.includes('export')) {
+                        a = `I am a Nigerian citizen based in Nigeria and do not hold U.S. work authorization or U.S. export-control clearance. I am applying for remote contractor/international roles open to Nigeria.`;
+                    }
+                    return `Q: ${q}\nA: ${a}`;
+                }).join('\n\n');
+            } else {
+                screeningAnswers = `Q: What is your notice period?\nA: Immediate — I am available to start right away.\n\nQ: Why should we hire you?\nA: I combine clear, empathetic written English with strong attention to detail in data entry, spreadsheets, and daily operations coordination, and I'm reliable on remote WAT schedules.`;
+            }
+
+            return { cvBullets: bullets, coverNote, screeningAnswers };
+        }
+
+        function renderTailorOutput(data) {
+            const bullets = Array.isArray(data.cvBullets) ? data.cvBullets : [];
+            document.getElementById('outBulletsList').innerHTML = bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('');
+            document.getElementById('outBulletsText').value = bullets.map(b => `• ${b}`).join('\n');
+
+            const cover = data.coverNote || '';
+            document.getElementById('outCoverNoteDisplay').textContent = cover;
+            document.getElementById('outCoverNote').value = cover;
+
+            const screenStr = typeof data.screeningAnswers === 'string'
+                ? data.screeningAnswers
+                : JSON.stringify(data.screeningAnswers || '', null, 2);
+            document.getElementById('outScreeningDisplay').textContent = screenStr;
+            document.getElementById('outScreeningText').value = screenStr;
+
+            lastGeneratedNotes = cover.slice(0, 180) + (cover.length > 180 ? '...' : '');
+
+            const container = document.getElementById('outputContainer');
+            container.classList.remove('hidden');
+            container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            lucide.createIcons();
+        }
+
+        function clearTailorForm() {
+            document.getElementById('jobTitle').value = '';
+            document.getElementById('companyName').value = '';
+            document.getElementById('jobUrl').value = '';
+            document.getElementById('jobDescription').value = '';
+            document.getElementById('screeningQuestions').value = '';
+            document.getElementById('outputContainer').classList.add('hidden');
+            document.getElementById('tailorError').classList.add('hidden');
+            showToast('Cleared Tailor form');
+        }
+
+        // =========================================================
+        // TAB 3: TRACKER
+        // =========================================================
+        function loadTracker() {
+            try {
+                const raw = localStorage.getItem(KEY_TRACKER);
+                trackedJobs = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(trackedJobs)) trackedJobs = [];
+            } catch (e) {
+                trackedJobs = [];
+            }
+            renderTracker();
+        }
+
+        function persistTracker() {
+            try {
+                localStorage.setItem(KEY_TRACKER, JSON.stringify(trackedJobs));
+            } catch (e) {
+                showToast('Could not save tracker');
+            }
+        }
+
+        function todayLabel() {
+            return new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function saveCurrentJobToTracker() {
+            const title = document.getElementById('jobTitle').value.trim();
+            const company = document.getElementById('companyName').value.trim();
+            const url = document.getElementById('jobUrl').value.trim();
+            const status = document.getElementById('saveStatusSelect').value;
+
+            if (!title || !company) {
+                showToast('Enter Job Title & Company first');
+                return;
+            }
+
+            trackedJobs.unshift({
+                id: Date.now().toString(),
+                title,
+                company,
+                url,
+                status,
+                date: todayLabel(),
+                notes: lastGeneratedNotes
+            });
+            persistTracker();
+            renderTracker();
+            showToast(`Saved ${company} to Tracker!`);
+        }
+
+        function toggleManualJobModal(show) {
+            const modal = document.getElementById('manualJobModal');
+            if (show) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.getElementById('manualCompany').focus();
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                document.getElementById('manualCompany').value = '';
+                document.getElementById('manualTitle').value = '';
+                document.getElementById('manualUrl').value = '';
+                document.getElementById('manualStatus').value = 'Saved';
+            }
+        }
+
+        function addManualJob() {
+            const company = document.getElementById('manualCompany').value.trim();
+            const title = document.getElementById('manualTitle').value.trim();
+            const url = document.getElementById('manualUrl').value.trim();
+            const status = document.getElementById('manualStatus').value;
+
+            if (!company || !title) {
+                showToast('Company & Job Title required');
+                return;
+            }
+
+            trackedJobs.unshift({
+                id: Date.now().toString(),
+                company,
+                title,
+                url,
+                status,
+                date: todayLabel(),
+                notes: ''
+            });
+            persistTracker();
+            renderTracker();
+            toggleManualJobModal(false);
+            showToast('Job added to Tracker!');
+        }
+
+        function updateJobStatus(id, newStatus) {
+            const item = trackedJobs.find(j => j.id === id);
+            if (!item) return;
+            item.status = newStatus;
+            persistTracker();
+            renderTracker();
+            showToast(`Status → ${newStatus}`);
+        }
+
+        function deleteTrackedJob(id) {
+            trackedJobs = trackedJobs.filter(j => j.id !== id);
+            persistTracker();
+            renderTracker();
+            showToast('Deleted from Tracker');
+        }
+
+        function renderTracker() {
+            const total = trackedJobs.length;
+            const saved = trackedJobs.filter(j => j.status === 'Saved').length;
+            const applied = trackedJobs.filter(j => j.status === 'Applied').length;
+            const interview = trackedJobs.filter(j => j.status === 'Interview').length;
+            const rejected = trackedJobs.filter(j => j.status === 'Rejected').length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statSaved').textContent = saved;
+            document.getElementById('statApplied').textContent = applied;
+            document.getElementById('statInterview').textContent = interview;
+            document.getElementById('statRejected').textContent = rejected;
+
+            const badge = document.getElementById('navTrackerBadge');
+            if (total > 0) {
+                badge.textContent = total;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            const filterVal = document.getElementById('trackerStatusFilter').value;
+            const visible = filterVal === 'All'
+                ? trackedJobs
+                : trackedJobs.filter(j => j.status === filterVal);
+
+            const list = document.getElementById('trackerList');
+            const empty = document.getElementById('trackerEmpty');
+
+            if (visible.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            const badgeColors = {
+                Saved: 'bg-slate-100 text-slate-700 border-slate-200',
+                Applied: 'bg-brand-50 text-brand-700 border-brand-200',
+                Interview: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                Rejected: 'bg-rose-50 text-rose-700 border-rose-200'
+            };
+
+            list.innerHTML = visible.map(job => `
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(job.title)}</h3>
+                            <p class="text-xs font-medium text-slate-600 truncate">${escapeHtml(job.company)} • <span class="text-slate-400">${escapeHtml(job.date)}</span></p>
+                        </div>
+                        <button type="button" onclick="deleteTrackedJob('${job.id}')" title="Delete"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <select onchange="updateJobStatus('${job.id}', this.value)"
+                            class="text-xs font-semibold rounded-xl border px-3 py-1.5 outline-none cursor-pointer ${badgeColors[job.status] || badgeColors.Saved}">
+                            <option value="Saved" ${job.status === 'Saved' ? 'selected' : ''}>Saved</option>
+                            <option value="Applied" ${job.status === 'Applied' ? 'selected' : ''}>Applied</option>
+                            <option value="Interview" ${job.status === 'Interview' ? 'selected' : ''}>Interview</option>
+                            <option value="Rejected" ${job.status === 'Rejected' ? 'selected' : ''}>Rejected</option>
+                        </select>
+                        ${job.url ? `<a href="${escapeAttr(job.url)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-brand-600 hover:underline flex items-center gap-1">Apply Link <i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>` : ''}
+                    </div>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        // =========================================================
+        // TAB 4: PROFILE & GEMINI API KEY SETTINGS
+        // =========================================================
+        function getSavedApiKey() {
+            try {
+                return (localStorage.getItem(KEY_API) || '').trim();
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function loadApiSettings() {
+            const key = getSavedApiKey();
+            document.getElementById('geminiApiKeyInput').value = key;
+            const savedModel = localStorage.getItem(KEY_MODEL);
+            if (savedModel) document.getElementById('geminiModel').value = savedModel;
+            updateModeIndicators();
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('geminiApiKeyInput');
+            const icon = document.getElementById('apiKeyEyeIcon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        function saveApiKey() {
+            const key = document.getElementById('geminiApiKeyInput').value.trim();
+            localStorage.setItem(KEY_API, key);
+            updateModeIndicators();
+            const resBox = document.getElementById('apiKeyTestResult');
+            resBox.classList.add('hidden');
+            showToast(key ? 'Gemini API Key saved locally!' : 'Key cleared (Offline Mode)');
+        }
+
+        function clearApiKey() {
+            document.getElementById('geminiApiKeyInput').value = '';
+            localStorage.removeItem(KEY_API);
+            updateModeIndicators();
+            document.getElementById('apiKeyTestResult').classList.add('hidden');
+            showToast('API Key removed');
+        }
+
+        async function testApiKey() {
+            const key = document.getElementById('geminiApiKeyInput').value.trim();
+            const resBox = document.getElementById('apiKeyTestResult');
+            const btn = document.getElementById('testKeyBtn');
+
+            if (!key) {
+                resBox.className = 'text-xs rounded-xl px-3 py-2 border bg-amber-50 text-amber-800 border-amber-200';
+                resBox.textContent = 'Paste a Gemini API key first.';
+                resBox.classList.remove('hidden');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Testing...';
+            resBox.classList.add('hidden');
+
+            try {
+                const model = document.getElementById('geminiModel').value || 'gemini-2.5-flash';
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: 'Reply with the single word: OK' }] }]
+                    })
+                });
+                if (!res.ok) {
+                    const errJson = await res.json().catch(() => ({}));
+                    throw new Error(errJson?.error?.message || `HTTP ${res.status}`);
+                }
+                localStorage.setItem(KEY_API, key);
+                updateModeIndicators();
+                resBox.className = 'text-xs rounded-xl px-3 py-2 border bg-emerald-50 text-emerald-700 border-emerald-200 font-medium';
+                resBox.textContent = `Key works! Connected to ${model} and saved locally.`;
+                resBox.classList.remove('hidden');
+            } catch (err) {
+                resBox.className = 'text-xs rounded-xl px-3 py-2 border bg-rose-50 text-rose-700 border-rose-200';
+                resBox.textContent = `Test failed: ${err.message}`;
+                resBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Test Key';
+            }
+        }
+
+        function loadProfile() {
+            let saved = null;
+            try {
+                const raw = localStorage.getItem(KEY_PROFILE);
+                if (raw) saved = JSON.parse(raw);
+            } catch (e) {}
+            const p = { ...DEFAULT_PROFILE, ...(saved || {}) };
+            document.getElementById('profName').value = p.name;
+            document.getElementById('profEmail').value = p.email;
+            document.getElementById('profLocation').value = p.location;
+            document.getElementById('profTimezone').value = p.timezone;
+            document.getElementById('profLinkedIn').value = p.linkedin;
+            document.getElementById('profRoles').value = p.targetRoles;
+            document.getElementById('profWorkPref').value = p.workPref;
+            document.getElementById('profCV').value = p.cv;
+        }
+
+        function getProfileData() {
+            return {
+                name: document.getElementById('profName').value.trim(),
+                email: document.getElementById('profEmail').value.trim(),
+                location: document.getElementById('profLocation').value.trim(),
+                timezone: document.getElementById('profTimezone').value.trim(),
+                linkedin: document.getElementById('profLinkedIn').value.trim(),
+                targetRoles: document.getElementById('profRoles').value.trim(),
+                workPref: document.getElementById('profWorkPref').value.trim(),
+                cv: document.getElementById('profCV').value.trim()
+            };
+        }
+
+        function saveProfile(silent = false) {
+            try {
+                localStorage.setItem(KEY_PROFILE, JSON.stringify(getProfileData()));
+                if (!silent) showToast('Profile & CV saved!');
+            } catch (e) {
+                if (!silent) showToast('Could not save profile');
+            }
+        }
+
+        function quickCopyProfile(id, label) {
+            const val = document.getElementById(id).value.trim();
+            if (!val) {
+                showToast(`${label} is empty`);
+                return;
+            }
+            copyRawText(val, `${label} copied!`);
+        }
+
+        // =========================================================
+        // HELPERS (CLIPBOARD, TOAST, HTML STRIP/ESCAPE)
+        // =========================================================
+        function copyRawText(text, message = 'Copied!') {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            temp.style.position = 'fixed';
+            temp.style.left = '-9999px';
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast(message);
+            } catch (e) {
+                showToast('Tap and hold to copy');
+            }
+            document.body.removeChild(temp);
+        }
+
+        function copyElementValue(elId, btn) {
+            const el = document.getElementById(elId);
+            if (!el || !el.value.trim()) return;
+            copyRawText(el.value, 'Copied!');
+            if (btn) {
+                const old = btn.innerHTML;
+                btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i><span class="text-emerald-700">Copied!</span>`;
+                lucide.createIcons();
+                setTimeout(() => {
+                    btn.innerHTML = old;
+                    lucide.createIcons();
+                }, 1500);
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2000);
+        }
+
+        function stripHtml(html) {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function escapeAttr(str) {
+            return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
