@@ -159,7 +159,7 @@
       width: 100%;
       max-width: 720px;
       margin: 0 auto;
-      padding: 16px 16px 140px;
+      padding: 16px 16px calc(156px + env(safe-area-inset-bottom));
     }
 
     .tab-panel {
@@ -644,57 +644,57 @@
     .badge-indigo { background: var(--indigo-soft); color: var(--indigo-dark); border-color: var(--indigo-border); }
     .badge-green { background: var(--green-bg); color: var(--green-text); border-color: var(--green-border); }
     .badge-muted { background: var(--surface-muted); color: #475569; border-color: var(--border); }
-    .badge-amber { background: var(--amber-bg); color: var(--amber-text); border-color: var(--amber-border); }
-
-    .job-desc {
-      margin: 0;
-      font-size: 13px;
-      color: #475569;
-    }
-
-    .job-actions {
-      display: flex;
-      flex-wrap: wrap;
+    /* Master Action Bar (Batch Queue) */
+    .master-action-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
       padding-top: 4px;
     }
 
-    .job-actions .btn-primary {
-      flex: 1;
-      min-width: 125px;
+    @media (max-width: 360px) {
+      .master-action-bar {
+        grid-template-columns: 1fr;
+      }
     }
 
-    /* Sticky Batch Bar */
-    .batch-bar {
-      position: fixed;
-      left: 50%;
-      transform: translateX(-50%);
-      bottom: calc(68px + env(safe-area-inset-bottom));
-      width: calc(100% - 24px);
-      max-width: 688px;
-      z-index: 45;
-      background: var(--navy);
-      color: #ffffff;
-      border-radius: 16px;
-      padding: 10px 12px;
+    .job-card.is-active-next {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+    }
+
+    /* PDF Storage Card */
+    .pdf-meta-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      box-shadow: var(--shadow-md);
-      border: 1px solid #334155;
-    }
-
-    .batch-bar-count {
-      font-size: 13px;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-
-    .batch-bar-actions {
-      display: flex;
-      align-items: center;
+      flex-direction: column;
       gap: 8px;
+    }
+
+    .pdf-file-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .pdf-icon-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--red-bg);
+      color: var(--red-text);
+      border: 1px solid var(--red-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
     }
 
     /* Output Blocks */
@@ -1225,6 +1225,23 @@
             <span id="generateBatchBtnText">Generate Batch</span>
           </button>
 
+          <div class="master-action-bar" id="masterBatchActions">
+            <button type="button" class="btn btn-green btn-sm" id="markAllAppliedBtn" onclick="markAllBatchApplied()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Mark All Applied</span>
+            </button>
+            <button type="button" class="btn btn-dark btn-sm" id="openNextUnappliedBtn" onclick="openNextUnapplied()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+              <span>Open Next Unapplied</span>
+            </button>
+          </div>
+
           <div id="batchProgressBanner" class="banner banner-amber hidden"></div>
         </div>
 
@@ -1311,6 +1328,51 @@
         </div>
 
         <div id="apiTestFeedback" class="banner hidden"></div>
+      </div>
+
+      <!-- PDF Resume Storage Card -->
+      <div class="card stack">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title">PDF Resume Storage</h2>
+            <p class="section-sub">Keep your formatted PDF ready while applying.</p>
+          </div>
+          <span id="pdfStatusBadge" class="badge badge-muted">No PDF</span>
+        </div>
+
+        <div class="banner" style="background:var(--indigo-soft);color:var(--indigo-dark);border-color:var(--indigo-border);font-weight:600;">
+          Your PDF is stored locally for quick viewing/downloading when uploading to job portals. The written <strong>Master CV Summary</strong> below powers the AI tailoring.
+        </div>
+
+        <input type="file" id="pdfResumeInput" accept=".pdf,application/pdf" class="hidden" onchange="handlePdfUpload(this)" />
+
+        <div id="pdfEmptyState" class="row-gap">
+          <button type="button" class="btn btn-primary btn-full" onclick="byId('pdfResumeInput').click()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span>Upload PDF Resume (Max 3.5 MB)</span>
+          </button>
+        </div>
+
+        <div id="pdfSavedBox" class="pdf-meta-box hidden">
+          <div class="pdf-file-row">
+            <div class="pdf-icon-badge" aria-hidden="true">PDF</div>
+            <div style="min-width:0;flex:1;">
+              <div id="pdfFileName" style="font-size:13px;font-weight:800;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">resume.pdf</div>
+              <div id="pdfFileMeta" style="font-size:11px;color:var(--text-muted);font-weight:600;">0 KB • Uploaded today</div>
+            </div>
+          </div>
+          <div class="row-gap">
+            <button type="button" class="btn btn-dark btn-sm" style="flex:1;" onclick="viewDownloadPdf()">View / Download PDF</button>
+            <button type="button" class="btn btn-light btn-sm" onclick="byId('pdfResumeInput').click()">Replace</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" onclick="removePdfResume()">Remove PDF</button>
+          </div>
+        </div>
+
+        <div id="pdfFeedback" class="banner hidden"></div>
       </div>
 
       <!-- Quick Copy Bar -->
@@ -1546,6 +1608,8 @@
     var KEY_SA = 'landed_lite_std_answers_v1';
     var KEY_TRACKER = 'landed_lite_tracker_v5';
     var KEY_BATCH = 'landed_lite_batch_v1';
+    var KEY_PDF_RESUME = 'landed_lite_pdf_resume_v1';
+    var MAX_PDF_BYTES = 3.5 * 1024 * 1024;
     var PRIMARY_MODEL = 'gemini-3.5-flash-lite';
     var FALLBACK_MODEL = 'gemini-3.8-flash';
     var MAX_BATCH = 10;
@@ -1660,6 +1724,7 @@
     var tailorMode = 'single';
     var trackedJobs = [];
     var batchQueue = []; // [{ id, title, company, url, description, source, pack: null, applied: false, error: '' }]
+    var activeNextBatchId = null;
     var toastTimer = null;
 
     // =========================================================
@@ -1669,6 +1734,7 @@
       loadProfile();
       loadStandardAnswers();
       loadApiSettings();
+      loadPdfResume();
       loadTracker();
       loadBatchQueue();
       syncFresh24hUI();
@@ -2017,7 +2083,7 @@
             '<p class="job-desc">' + escHtml(shortDesc) + '</p>' +
             '<div class="job-actions">' +
               '<button type="button" class="btn btn-primary btn-sm" onclick="sendToTailor(\'' + escAttr(job.id) + '\')">Send to Tailor</button>' +
-              '<a class="btn btn-light btn-sm" href="' + escAttr(job.url || '#') + '" target="_blank" rel="noopener noreferrer">Open &amp; Apply</a>' +
+              '<a class="btn btn-light btn-sm" href="' + escAttr(job.url || 'https://www.arbeitnow.com/') + '" target="_blank" rel="noopener noreferrer">Apply Direct</a>' +
             '</div>' +
           '</article>'
         );
@@ -2132,13 +2198,14 @@
         var errHtml = item.error ? '<div class="banner banner-red">' + escHtml(item.error) + '</div>' : '';
 
         return (
-          '<article class="job-card" id="batch-card-' + escAttr(item.id) + '">' +
+          '<article class="job-card' + (activeNextBatchId === item.id ? ' is-active-next' : '') + '" id="batch-card-' + escAttr(item.id) + '">' +
             '<div class="row-between" style="align-items:flex-start;">' +
               '<div style="min-width:0;">' +
                 '<div class="badge-row" style="margin-bottom:4px;">' +
                   '<span class="badge badge-indigo">#' + (idx + 1) + '</span>' +
                   '<span class="badge badge-muted">' + escHtml(item.source) + '</span>' +
                   (item.applied ? '<span class="badge badge-green">Applied</span>' : '') +
+                  (activeNextBatchId === item.id && !item.applied ? '<span class="badge badge-amber">Up Next</span>' : '') +
                 '</div>' +
                 '<h3 class="job-title">' + escHtml(item.title) + '</h3>' +
                 '<p class="job-meta">' + escHtml(item.company) + '</p>' +
@@ -2148,7 +2215,7 @@
             errHtml +
             packHtml +
             '<div class="job-actions">' +
-              '<a class="btn btn-light btn-sm" href="' + escAttr(item.url || '#') + '" target="_blank" rel="noopener noreferrer">Open &amp; Apply</a>' +
+              '<a class="btn btn-light btn-sm" href="' + escAttr(item.url || 'https://www.arbeitnow.com/') + '" target="_blank" rel="noopener noreferrer">Open &amp; Apply</a>' +
               '<button type="button" class="btn ' + (item.applied ? 'btn-green' : 'btn-dark') + ' btn-sm" style="flex:1;" onclick="markBatchApplied(\'' + escAttr(item.id) + '\')">' + (item.applied ? 'Logged in Tracker' : 'Mark Applied') + '</button>' +
             '</div>' +
           '</article>'
@@ -2194,6 +2261,55 @@
       renderTracker();
       renderBatchQueue();
       showToast('Marked Applied & logged to Tracker!');
+    }
+
+    function markAllBatchApplied() {
+      if (!batchQueue.length) {
+        showToast('Batch Queue is empty');
+        return;
+      }
+      var todayStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      batchQueue.forEach(function (item) {
+        item.applied = true;
+        var existing = trackedJobs.find(function (t) { return t.title === item.title && t.company === item.company; });
+        if (existing) {
+          existing.status = 'Applied';
+        } else {
+          trackedJobs.unshift({
+            id: String(Date.now()) + '-' + Math.floor(Math.random() * 10000),
+            title: item.title,
+            company: item.company,
+            url: item.url || 'https://www.arbeitnow.com/',
+            status: 'Applied',
+            date: todayStr
+          });
+        }
+      });
+      activeNextBatchId = null;
+      persistBatchQueue();
+      persistTracker();
+      renderTracker();
+      renderBatchQueue();
+      showToast('All ' + batchQueue.length + ' jobs marked Applied!');
+    }
+
+    function openNextUnapplied() {
+      if (!batchQueue.length) {
+        showToast('Batch Queue is empty');
+        return;
+      }
+      var next = batchQueue.find(function (item) { return !item.applied; });
+      if (!next) {
+        showToast('All queued jobs are already marked Applied!');
+        return;
+      }
+      activeNextBatchId = next.id;
+      renderBatchQueue();
+      var card = byId('batch-card-' + next.id);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var targetUrl = next.url || 'https://www.arbeitnow.com/';
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      showToast('Opening: ' + next.title);
     }
 
     async function generateBatchPacks() {
@@ -2691,6 +2807,113 @@
     function saveProfile(silent) {
       safeSet(KEY_PROFILE, JSON.stringify(getProfile()));
       if (!silent) showToast('Profile saved!');
+    }
+
+    // =========================================================
+    // PDF RESUME STORAGE (LOCALSTORAGE BASE64, 3.5MB GUARD)
+    // =========================================================
+    function formatFileSize(bytes) {
+      if (!bytes || bytes < 1024) return (bytes || 0) + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function loadPdfResume() {
+      var raw = safeGet(KEY_PDF_RESUME, '');
+      var saved = null;
+      try { saved = raw ? JSON.parse(raw) : null; } catch (e) { saved = null; }
+      var badge = byId('pdfStatusBadge');
+      var empty = byId('pdfEmptyState');
+      var box = byId('pdfSavedBox');
+      if (saved && saved.dataUrl) {
+        badge.className = 'badge badge-green';
+        badge.textContent = 'PDF Saved';
+        empty.classList.add('hidden');
+        box.classList.remove('hidden');
+        byId('pdfFileName').textContent = saved.name || 'resume.pdf';
+        byId('pdfFileMeta').textContent = formatFileSize(saved.size) + ' • Uploaded ' + (saved.date || 'recently');
+      } else {
+        badge.className = 'badge badge-muted';
+        badge.textContent = 'No PDF';
+        empty.classList.remove('hidden');
+        box.classList.add('hidden');
+      }
+    }
+
+    function handlePdfUpload(input) {
+      var file = input && input.files ? input.files[0] : null;
+      var fb = byId('pdfFeedback');
+      fb.classList.add('hidden');
+      if (!file) return;
+
+      var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+      if (!isPdf) {
+        fb.className = 'banner banner-red';
+        fb.textContent = 'Please select a valid .pdf file.';
+        fb.classList.remove('hidden');
+        input.value = '';
+        return;
+      }
+
+      if (file.size > MAX_PDF_BYTES) {
+        fb.className = 'banner banner-amber';
+        fb.textContent = 'This PDF is ' + formatFileSize(file.size) + '. Please compress it under 3.5 MB so Safari localStorage does not fill up.';
+        fb.classList.remove('hidden');
+        input.value = '';
+        return;
+      }
+
+      var reader = new FileReader();
+      reader.onload = function (evt) {
+        var dataUrl = evt.target && evt.target.result ? String(evt.target.result) : '';
+        var payload = {
+          name: file.name,
+          size: file.size,
+          date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+          dataUrl: dataUrl
+        };
+        var ok = safeSet(KEY_PDF_RESUME, JSON.stringify(payload));
+        if (!ok) {
+          fb.className = 'banner banner-red';
+          fb.textContent = 'Could not save PDF (browser storage quota reached). Try a smaller compressed PDF.';
+          fb.classList.remove('hidden');
+        } else {
+          loadPdfResume();
+          showToast('PDF resume saved locally!');
+        }
+        input.value = '';
+      };
+      reader.onerror = function () {
+        fb.className = 'banner banner-red';
+        fb.textContent = 'Could not read the selected PDF file.';
+        fb.classList.remove('hidden');
+        input.value = '';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function viewDownloadPdf() {
+      var saved = null;
+      try { saved = JSON.parse(safeGet(KEY_PDF_RESUME, 'null')); } catch (e) { saved = null; }
+      if (!saved || !saved.dataUrl) {
+        showToast('No PDF saved yet');
+        return;
+      }
+      var link = document.createElement('a');
+      link.href = saved.dataUrl;
+      link.download = saved.name || 'resume.pdf';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function removePdfResume() {
+      safeRemove(KEY_PDF_RESUME);
+      byId('pdfFeedback').classList.add('hidden');
+      loadPdfResume();
+      showToast('PDF resume removed');
     }
 
     function quickCopy(id, label) {
